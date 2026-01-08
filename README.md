@@ -78,3 +78,12 @@ We gratefully acknowledge previous and current support from the Gordon and Betty
 <img src="https://github.com/skyportal/skyportal/blob/main/assets/moore.png" alt="Moore" width="200"/>
 <img src="https://github.com/skyportal/skyportal/blob/main/assets/nsf.png" alt="NSF" width="200"/>
 <img src="https://github.com/skyportal/skyportal/blob/main/assets/a3d3.png" alt="A3D3" width="200"/>
+
+
+### Note regarding this version.
+
+I just wanted to try out skyportal. The installation process was too complicated and took to long.
+For this version, modify your config.yaml in the docker folder.
+And then just run `docker compose up --build web db`
+
+That will run everything. If you need demo data.. attach to the app console, and run `make load_demo_data`

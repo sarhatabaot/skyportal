@@ -1,0 +1,128 @@
+services:
+  # Production service
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.simple
+    image: skyportal/web:simple
+    container_name: skyportal-web-simple
+    ports:
+      - "9000:5000"           # Web interface
+      - "9001:5001"           # Additional port if needed
+      - "64510:64510"         # Facility queue
+      - "64610:64610"         # Notification queue
+      - "64710:64710"         # Observation plan queue
+      - "64810:64810"         # TNS retrieval queue
+      - "64812:64812"         # Sharing service submission queue
+    volumes:
+      - thumbnails:/skyportal/static/thumbnails
+      - persistentdata:/skyportal/persistentdata
+      - logs:/skyportal/log
+      - ../docker/config.yaml:/skyportal/config.yaml:ro
+      - ./init-databases.sh:/init-databases.sh:ro
+    environment:
+      - SKYPORTAL_UID=1000
+      - SKYPORTAL_GID=1000
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    stdin_open: true
+    tty: true
+    command: ["bash", "-c", "chmod +x /init-databases.sh && /init-databases.sh && exec docker-entrypoint.sh"]
+
+  # Development service
+  web-dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    image: skyportal/web:dev
+    container_name: skyportal-web-dev
+    ports:
+      - "9000:5000"           # Web interface
+      - "9001:5001"           # Additional port if needed
+      - "64510:64510"         # Facility queue
+      - "64610:64610"         # Notification queue
+      - "64710:64710"         # Observation plan queue
+      - "64810:64810"         # TNS retrieval queue
+      - "64812:64812"         # Sharing service submission queue
+      - "8000:8000"           # VSCode server
+      - "5678:5678"           # Debugpy
+    volumes:
+      - thumbnails:/skyportal/static/thumbnails
+      - persistentdata:/skyportal/persistentdata
+      - logs:/skyportal/log
+      - ..:/skyportal:cached   # Mount source code for live reloading
+      - /skyportal/node_modules # Keep node_modules in container
+    environment:
+      - SKYPORTAL_UID=1000
+      - SKYPORTAL_GID=1000
+      - CODESERVER_PASSWORD=skyportal123
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    stdin_open: true
+    tty: true
+
+  # Database service (common for both prod and dev)
+  db:
+    image: postgres:14.4
+    container_name: skyportal-postgres
+    environment:
+      POSTGRES_USER: skyportal
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: skyportal
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ../skyportal-app:/skyportal:z  # Mount skyportal app for make commands
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/postgres-init.sh:z
+    command: ["bash", "-c", "chmod +x /docker-entrypoint-initdb.d/postgres-init.sh && docker-entrypoint.sh postgres"]
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skyportal -d skyportal"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # NGINX service (optional, can be enabled if needed)
+  nginx:
+    image: nginx:latest
+    container_name: skyportal-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../nginx.conf:/etc/nginx/nginx.conf
+      - ../nginx/sites-enabled:/etc/nginx/sites-enabled
+      - thumbnails:/skyportal/static/thumbnails
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  thumbnails:
+  persistentdata:
+  logs:
+
+# Usage instructions:
+# Production: docker-compose up -d web db
+# Development: docker-compose up -d web-dev db
+# With NGINX: docker-compose up -d web db nginx (or web-dev db nginx)

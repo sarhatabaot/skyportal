@@ -1,0 +1,102 @@
+# SkyPortal Development Dockerfile
+# Extends production image with development tools and remote debugging support
+
+FROM skyportal-app:prod
+
+# Install development tools
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    vim \
+    nano \
+    git \
+    curl \
+    wget \
+    net-tools \
+    lsof \
+    strace \
+    tcpdump \
+    dnsutils \
+    iputils-ping \
+    telnet \
+    htop \
+    tmux \
+    screen \
+    rsync \
+    unzip \
+    zip \
+    bash-completion \
+    python3-dev \
+    python3-pip \
+    build-essential && \
+    \
+    # Install VSCode server for remote development
+    curl -fsSL https://code-server.dev/install.sh | sh && \
+    \
+    # Install PyCharm remote development tools
+    pip install debugpy && \
+    \
+    # Clean up
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Install additional Python development dependencies
+RUN source /skyportal_env/bin/activate && \
+    pip install --upgrade \
+    pytest \
+    black \
+    flake8 \
+    mypy \
+    isort \
+    ipython \
+    jupyter && \
+    \
+    # Install development requirements if they exist
+    if [ -f requirements.docs.txt ]; then pip install -r requirements.docs.txt; fi && \
+    \
+    # Clean up pip cache
+    rm -rf /root/.cache/pip
+
+# Configure VSCode server
+ENV CODESERVER_PASSWORD=skyportal123 \
+    CODESERVER_AUTH=password
+
+# Expose additional ports for development
+EXPOSE 8000  # VSCode server
+EXPOSE 5678  # Debugpy default port
+
+# Add development configuration
+COPY --chown=skyportal:skyportal docker.yaml config.yaml
+
+# Create development entrypoint script
+RUN echo '#!/bin/bash' > /skyportal/entrypoint-dev.sh && \
+    echo 'source /skyportal_env/bin/activate' >> /skyportal/entrypoint-dev.sh && \
+    echo '' >> /skyportal/entrypoint-dev.sh && \
+    echo '# Start VSCode server in background' >> /skyportal/entrypoint-dev.sh && \
+    echo 'code-server --bind-addr 0.0.0.0:8000 --auth password /skyportal &' >> /skyportal/entrypoint-dev.sh && \
+    echo '' >> /skyportal/entrypoint-dev.sh && \
+    echo '# Start debugpy in background' >> /skyportal/entrypoint-dev.sh && \
+    echo 'python -m debugpy --listen 0.0.0.0:5678 --wait-for-client /skyportal/debug_ready.py &' >> /skyportal/entrypoint-dev.sh && \
+    echo '' >> /skyportal/entrypoint-dev.sh && \
+    echo '# Start application' >> /skyportal/entrypoint-dev.sh && \
+    echo 'make run' >> /skyportal/entrypoint-dev.sh && \
+    \
+    chmod +x /skyportal/entrypoint-dev.sh && \
+    chown skyportal:skyportal /skyportal/entrypoint-dev.sh
+
+# Create debug ready script
+RUN echo '#!/usr/bin/env python3' > /skyportal/debug_ready.py && \
+    echo 'print("Debugpy ready - waiting for client connection...")' >> /skyportal/debug_ready.py && \
+    echo 'import time' >> /skyportal/debug_ready.py && \
+    echo 'while True:' >> /skyportal/debug_ready.py && \
+    echo '    time.sleep(1)' >> /skyportal/debug_ready.py && \
+    \
+    chmod +x /skyportal/debug_ready.py && \
+    chown skyportal:skyportal /skyportal/debug_ready.py
+
+# Set up git configuration for development
+RUN git config --global user.name "SkyPortal Developer" && \
+    git config --global user.email "developer@skyportal.io" && \
+    git config --global core.editor "vim"
+
+# Entrypoint for development
+CMD ["/skyportal/entrypoint-dev.sh"]

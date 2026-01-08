@@ -1,0 +1,125 @@
+# Git
+.git
+.gitignore
+.gitattributes
+.github
+.gitmodules
+.git-blame-ignore-revs
+.git-pre-commit
+
+# Docker build artifacts
+docker/
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Build artifacts that should not be copied
+node_modules/
+dist/
+build/
+*.egg-info/
+
+# Python cache and virtual environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+skyportal_env/
+*.so
+
+# Logs and runtime data
+log/
+logs/
+tmp/
+cache/
+run/
+worker*
+dask-worker-space
+webdriver-console
+
+# Data directories (will be volumes)
+dbdata/
+data/
+persistentdata/
+Data/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.*.un~
+
+# Configuration files (keep our docker config, ignore others)
+!docker/config.yaml
+config.yaml.defaults
+test_config.yaml
+
+# Secrets and encryption
+github_deploy_key.enc
+*.enc
+*.key
+*.secret
+*.pem
+
+# MacOS
+.DS_Store
+.__MACOSX
+
+# Windows
+Thumbs.db
+
+# Package files - KEEP these for npm install
+!package.json
+!package-lock.json
+
+# Documentation (keep for now, can be removed if space is critical)
+# doc/
+
+# Test files (keep for development, can be removed for production)
+# test_*.py
+# *_test.py
+# *_tests.py
+
+# Large data files (keep for now, will be mounted as volumes)
+# thumbnails/
+# analysis/
+# dustmap/
+# phot_series/
+# sncosmo/
+
+# Package files
+*.tar.gz
+*.zip
+*.whl
+dists/
+
+# Coverage and test results
+.coverage
+*.cover
+*.html
+*.xml
+test-results
+
+# Keep all source code files needed for build
+!static/
+!skyportal/
+!baselayer/
+!services/
+!tools/
+!assets/
+!*.js
+!*.jsx
+!*.ts
+!*.tsx
+!*.py
+!Makefile
+!requirements.txt
+!baselayer/requirements.txt
+!rspack.config.js
+!eslint.config.js

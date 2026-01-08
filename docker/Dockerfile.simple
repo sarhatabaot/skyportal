@@ -1,0 +1,92 @@
+# Simple SkyPortal Dockerfile - Uses Makefile for build process
+FROM debian:bookworm-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG SKYPORTAL_UID=1000
+ARG SKYPORTAL_GID=1000
+
+# Set environment variables
+ENV LC_ALL=C.UTF-8 \
+    LANG=C.UTF-8 \
+    PATH="/skyportal_env/bin:${PATH}" \
+    SNCOSMO_DATA_DIR=/skyportal/persistentdata/sncosmo
+
+# Install basic system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    curl \
+    build-essential \
+    software-properties-common \
+    ca-certificates \
+    gnupg \
+    python3 \
+    python3-venv \
+    python3-dev \
+    libpq-dev \
+    supervisor \
+    libgdal-dev \
+    git \
+    postgresql-client \
+    libcurl4-gnutls-dev \
+    libgnutls28-dev \
+    libkrb5-dev \
+    make \
+    npm && \
+    \
+    # Install Node.js for frontend
+    mkdir -p /etc/apt/keyrings && \
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg && \
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list && \
+    \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+    nodejs \
+    nginx && \
+    \
+    # Clean up
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
+    \
+    # Create skyportal user
+    groupadd -g $SKYPORTAL_GID skyportal && \
+    useradd -u $SKYPORTAL_UID -g $SKYPORTAL_GID --create-home --shell /bin/bash skyportal
+
+# Copy source code
+WORKDIR /skyportal
+COPY . .
+
+# Set up Python virtual environment
+RUN python3 -m venv /skyportal_env
+
+# Configuration will be mounted externally - no fallback
+# External config.yaml is REQUIRED and mounted via docker-compose.yml
+
+# Create necessary directories
+RUN mkdir -p /skyportal/static/thumbnails && \
+    mkdir -p /skyportal/persistentdata/analysis && \
+    mkdir -p /skyportal/persistentdata/dustmap && \
+    mkdir -p /skyportal/persistentdata/phot_series && \
+    mkdir -p /skyportal/persistentdata/sncosmo && \
+    mkdir -p /skyportal/log
+
+# Set permissions
+RUN chown -R skyportal:skyportal /skyportal && \
+    chown -R skyportal:skyportal /skyportal_env
+
+# Copy entrypoint script
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && \
+    chown skyportal:skyportal /entrypoint.sh
+
+# Set user to skyportal
+USER skyportal
+
+# Expose ports
+EXPOSE 5000 64510 64610 64710 64810 64812
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:5000/ || exit 1
+
+# Entrypoint - use custom script for automatic log attachment
+ENTRYPOINT ["/entrypoint.sh"]
